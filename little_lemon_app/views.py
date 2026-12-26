@@ -219,3 +219,12 @@ def manage_user(request):
             return Response({'message':'done'})
 
     return Response({'message':'No data provided'})
+
+
+from .models import Table, ReservationTable, FinalBill
+
+def reservation_table_api(request):
+    order = ReservationTable.objects.get(id=1)
+    data = order.menuItems
+    print(data)
+    return HttpResponse("ok")
