@@ -1,3 +1,3 @@
 class PaginatorPageLimt:
-    page_limit = 5
+    page_limit = 30
 

@@ -20,7 +20,7 @@ class MenuItemSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = MenuItem
-        fields = ['id', 'category', 'price', 'stock', 'price_after_task']
+        fields = ['id', 'title', 'category', 'price', 'stock', 'price_after_task']
 
         extra_kwargs = {
             "price":{
