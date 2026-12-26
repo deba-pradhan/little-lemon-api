@@ -49,17 +49,16 @@ def menuItemsViews(request):
         if discount_sesion:
             discount = MenuItem.get_discount
 
-        print(discount_sesion)
         
 
 
-        items = MenuItem.objects.select_related('category').all().order_by()
+        items = MenuItem.objects.select_related('category').all().order_by('id')
 
         catagory_name = request.query_params.get('category')
         price_to = request.query_params.get('price')
         search = request.query_params.get('search')
         ordering = request.query_params.get('ordering')
-        perpage = request.query_params.get('perpage', default=2)
+        perpage = request.query_params.get('perpage', default=10)
         page = request.query_params.get('page', default=1)
         query = request.GET.get("q", "").strip()
 
