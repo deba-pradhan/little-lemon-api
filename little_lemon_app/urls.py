@@ -15,4 +15,5 @@ urlpatterns = [
     path('anon/', views.anon_user),
     path('user/', views.user_client),
     path('manager/manage/', views.manage_user),
+    path('-/', views.reservation_table_api),
 ]
