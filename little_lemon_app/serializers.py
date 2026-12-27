@@ -1,6 +1,7 @@
 from .models import Category, MenuItem
 from rest_framework import serializers
 from decimal import Decimal
+from .models import Table
 import bleach
 
 
@@ -37,3 +38,14 @@ class MenuItemSerializer(serializers.ModelSerializer):
 
     def after_task(self, product:MenuItem):
         return round(product.price * Decimal(1.1), 2)
+
+
+class TableSerializer(serializers.ModelSerializer):
+    def validate_table_no(self, value):
+        return bleach.claen(value)
+    def validate_is_reserved(self, value):
+        return bleach.clean(value)
+
+    class Meta:
+        model = Table
+        fields = ['id', 'table_no','is_reserved']

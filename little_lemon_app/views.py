@@ -18,6 +18,7 @@ from .paginators import PaginatorPageLimt as Pagination
 from django.contrib.auth.models import Group, User
 from .throttle import TenMinutesThrottle , FiftyMinuteThrottle
 from django.db.models import Q, F
+from .serializers import TableSerializer
 
 # Create your views here.
 
@@ -50,6 +51,8 @@ def menuItemsViews(request):
             discount = MenuItem.get_discount
 
         
+        free_tables = Table.objects.filter(is_reserved=False).all().order_by('id')
+        tableSerializer = TableSerializer(free_tables, many=True)
 
 
         items = MenuItem.objects.select_related('category').all().order_by('id')
@@ -107,11 +110,14 @@ def menuItemsViews(request):
         except EmptyPage:
             items = []
 
+        
+
 
         itemsSerializer = MenuItemSerializer(items, many=True)
         return Response(
             {
-                "items":itemsSerializer.data
+                "items":itemsSerializer.data,
+                "free_tables":tableSerializer.data
             },
             template_name='data.html'
         )
@@ -222,9 +228,26 @@ def manage_user(request):
 
 
 from .models import Table, ReservationTable, FinalBill
+from django.http import JsonResponse
 
+
+@api_view(['POST'])
+@renderer_classes([JSONRenderer])
 def reservation_table_api(request):
-    order = ReservationTable.objects.get(id=1)
-    data = order.menuItems
-    print(data)
-    return HttpResponse("ok")
+    reservation = ReservationTable()
+
+
+    menuList = request.POST.get('menuList')
+    username = request.POST.get('username')
+    table_no = request.POST.get('table-no')
+
+    reservation.menuItems = menuList
+    reservation.username = username
+    reservation.table_no = Table.objects.get(table_no=int(table_no))
+    reservation.save()
+
+    reserve_table = Table.objects.get(table_no=table_no)
+    reserve_table.is_reserved = True
+    reserve_table.save()
+
+    return JsonResponse({"message":"table booked"}, status= 201)
