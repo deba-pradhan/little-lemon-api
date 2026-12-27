@@ -46,6 +46,7 @@ class ReservationTable(models.Model):
     table_no = models.ForeignKey(Table, on_delete=models.CASCADE ,related_name="booked_table")
     booked_at = models.DateTimeField(auto_now_add=True)
     billing = models.BooleanField(default=False)
+    total_bill = models.DecimalField(max_digits=6, decimal_places=2, null=True)
 
 
     def __str__(self):

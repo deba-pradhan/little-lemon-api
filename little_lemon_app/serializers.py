@@ -1,15 +1,18 @@
 from .models import Category, MenuItem
 from rest_framework import serializers
 from decimal import Decimal
-from .models import Table
+from .models import Table, ReservationTable
 import bleach
+
+
+def clean_value(value, *kwags):
+    return bleach.clean(value)
 
 
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
         fields = ['id', 'slug', 'title']
-
 
 
 class MenuItemSerializer(serializers.ModelSerializer):
@@ -49,3 +52,24 @@ class TableSerializer(serializers.ModelSerializer):
     class Meta:
         model = Table
         fields = ['id', 'table_no','is_reserved']
+
+
+class ReservationSerializer(serializers.ModelSerializer):
+    table_no = TableSerializer(read_only=True)
+
+    
+    def validate_username(self, value):
+        return clean_value(value)
+
+    def validate_menuItems(self, value):
+        return clean_value(value)
+
+    def validate_billing(self, value):
+        return clean_value(value)
+
+    def validate_total_bill(self, value):
+        return clean_value(value)
+
+    class Meta:
+        model = ReservationTable
+        fields = ['id', 'username', 'menuItems', 'table_no', 'booked_at', 'billing', 'total_bill']
