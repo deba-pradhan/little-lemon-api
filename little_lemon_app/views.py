@@ -1,6 +1,4 @@
-from django.shortcuts import redirect
 from rest_framework.response import Response
-from rest_framework import response
 from rest_framework.decorators import api_view, throttle_classes, renderer_classes
 from .serializers import MenuItemSerializer, CategorySerializer
 from rest_framework.renderers import JSONRenderer, BrowsableAPIRenderer, TemplateHTMLRenderer
@@ -13,16 +11,34 @@ from django.core.paginator import Paginator, EmptyPage
 from rest_framework.permissions import IsAuthenticated, IsAdminUser
 from rest_framework.decorators import permission_classes
 from rest_framework.throttling import AnonRateThrottle
-from rest_framework.throttling import UserRateThrottle
 from .paginators import PaginatorPageLimt as Pagination
 from django.contrib.auth.models import Group, User
 from .throttle import TenMinutesThrottle , FiftyMinuteThrottle
 from django.db.models import Q, F
 from .serializers import TableSerializer
+from .permission import IsStaff
+from django.contrib.auth import authenticate, login
+from .models import Table, ReservationTable, FinalBill
+from django.http import JsonResponse
+from .serializers import ReservationSerializer
 
 # Create your views here.
 
+@api_view(['POST'])
+def login_api(request):
+    username = request.POST.get('username')
+    password = request.POST.get('password')
 
+    user = authenticate(username=username, password=password)
+
+    if user is not None:
+        login(request, user)
+
+        return JsonResponse({'message':'logined success'}, status=200)
+    else:
+        return JsonResponse({"message":"Invalid Credentials"}, status=400)
+
+    
 
 
 @api_view(['GET', 'POST'])
@@ -227,8 +243,7 @@ def manage_user(request):
     return Response({'message':'No data provided'})
 
 
-from .models import Table, ReservationTable, FinalBill
-from django.http import JsonResponse
+
 
 
 @api_view(['POST'])
@@ -240,10 +255,12 @@ def reservation_table_api(request):
     menuList = request.POST.get('menuList')
     username = request.POST.get('username')
     table_no = request.POST.get('table-no')
+    total_bill = request.POST.get('total_bill')
 
     reservation.menuItems = menuList
     reservation.username = username
     reservation.table_no = Table.objects.get(table_no=int(table_no))
+    reservation.total_bill = float(total_bill)
     reservation.save()
 
     reserve_table = Table.objects.get(table_no=table_no)
@@ -251,3 +268,26 @@ def reservation_table_api(request):
     reserve_table.save()
 
     return JsonResponse({"message":"table booked"}, status= 201)
+
+
+@api_view(['GET','POST'])
+def final_biiling(request):
+
+    if request.method == "GET":
+
+        unbilled_tables = ReservationTable.objects.select_related('table_no').filter(billing=False).all().order_by('-booked_at')
+        unbilled_tablesSerializer = ReservationSerializer(unbilled_tables, many=True)
+
+        return Response({"unbilled_tables":unbilled_tablesSerializer.data}, status=200)
+
+    if request.method == "POST":
+        reserv_id = request.POST.get('reserv_table_id')
+        total_bill = request.POST.get('total_bill')
+        if reserv_id > 0:
+            billing = FinalBill()
+            billing.user = ReservationTable.objects.get(id=reserv_id)
+            billing.total_bill = billing.user.total_bill or total_bill
+            billing.table_no.is_reserved = False
+            billing.save()
+
+        return JsonResponse({"message":"billing done"}, status=201)
