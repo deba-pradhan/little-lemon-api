@@ -283,11 +283,16 @@ def final_biiling(request):
     if request.method == "POST":
         reserv_id = request.POST.get('reserv_table_id')
         total_bill = request.POST.get('total_bill')
-        if reserv_id > 0:
+        if int(reserv_id) > 0:
             billing = FinalBill()
             billing.user = ReservationTable.objects.get(id=reserv_id)
-            billing.total_bill = billing.user.total_bill or total_bill
-            billing.table_no.is_reserved = False
+            billing.total_bill =  float(total_bill)
+            billing.user.table_no.is_reserved = False
+            billing.user.table_no.save()
+            billing.user.billing = True
+            billing.user.total_bill = float(total_bill)
             billing.save()
+            billing.user.save()
+            print(billing.user)
 
         return JsonResponse({"message":"billing done"}, status=201)
