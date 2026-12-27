@@ -19,7 +19,7 @@ class MenuItem(models.Model):
     discount = models.SmallIntegerField(null=True , blank=True)
 
     def __str__(self):
-        return f"{self.category.title}"
+        return f"{self.title} Price ₹{self.price}"
 
     @property
     def get_is_discount_session(self):
@@ -45,9 +45,11 @@ class ReservationTable(models.Model):
     menuItems = models.JSONField()
     table_no = models.ForeignKey(Table, on_delete=models.CASCADE ,related_name="booked_table")
     booked_at = models.DateTimeField(auto_now_add=True)
+    billing = models.BooleanField(default=False)
+
 
     def __str__(self):
-        return f"Booking from {self.username} at table #{self.table_no}"
+        return f"Booking from {self.username} at table #{self.table_no} is unbilled " if self.billing  ==  False else f"Booking from {self.username} at table #{self.table_no} is Billing complete "
 
 
 class FinalBill(models.Model):

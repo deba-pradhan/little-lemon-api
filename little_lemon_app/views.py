@@ -88,7 +88,7 @@ def menuItemsViews(request):
             )
         except ValueError:
             items = items.filter(
-                Q(category__title__icontains=query)
+                Q(title__icontains=query)
                 | Q(category__slug__icontains=query)
             )
 
