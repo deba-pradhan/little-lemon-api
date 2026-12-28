@@ -1,18 +1,6 @@
-from django.test import TestCase
+def main(order: dict) -> float:
+    ...
 
-# Create your tests here.
 
-import requests
-
-headers = {
-    "Accept":"application/json",
-    "q":"40",
-    
-}
-
-response = requests.get(
-    "http://127.0.0.1:8000/api/menu-items/",
-    headers=headers
-)
-
-print(response.json())
+order = "{\"orders\":[{\"title\":\"Panner\",\"quantty\":1,\"price_each\":242},{\"title\":\"Hot and Sour Veg Soup\",\"quantty\":1,\"price_each\":99}]}"
+print(dict(order))

@@ -17,6 +17,7 @@ from .throttle import TenMinutesThrottle , FiftyMinuteThrottle
 from django.db.models import Q, F
 from .serializers import TableSerializer
 from .permission import IsStaff
+import json
 from django.contrib.auth import authenticate, login
 from .models import Table, ReservationTable, FinalBill
 from django.http import JsonResponse
@@ -243,6 +244,15 @@ def manage_user(request):
     return Response({'message':'No data provided'})
 
 
+def get_total_bill(order : dict) -> float:
+    total_bill = 0
+    for key in order:
+        item_price = MenuItem.objects.get(id=key)
+        item_pric = MenuItemSerializer(item_price, many=False).after_task(item_price)
+        price_per_item = item_pric * order[key]
+        total_bill += price_per_item
+
+    return total_bill
 
 
 
@@ -252,14 +262,32 @@ def reservation_table_api(request):
     reservation = ReservationTable()
 
 
-    menuList = request.POST.get('menuList')
+    order_data = request.POST.get('menuList')
     username = request.POST.get('username')
     table_no = request.POST.get('table-no')
-    total_bill = request.POST.get('total_bill')
 
-    reservation.menuItems = menuList
+    if isinstance(order_data, str):
+
+        try:
+            order_data = json.loads(order_data)
+        except json.JSONDecodeError:
+            return JsonResponse({"message":"informate json"}, status=400)
+
+    items = {}
+
+    for order in order_data["orders"]:
+        item_id = order["item_id"]
+        items[item_id] = items.get(item_id, 0) + order["quantity"]
+
+
+    total_bill = get_total_bill(items)
+
+
+    reservation.menuItems = order_data
     reservation.username = username
     reservation.table_no = Table.objects.get(table_no=int(table_no))
+    if reservation.table_no.is_reserved:
+        return JsonResponse({"message":"Table is reserved"}, status=400)
     reservation.total_bill = float(total_bill)
     reservation.save()
 
@@ -282,7 +310,6 @@ def final_biiling(request):
 
     if request.method == "POST":
         reserv_id = request.POST.get('reserv_id')
-        total_bill = request.POST.get('total_bill')
         if int(reserv_id) > 0:
             billing = FinalBill()
             billing.user = ReservationTable.objects.get(id=reserv_id)
