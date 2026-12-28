@@ -248,8 +248,8 @@ def get_total_bill(order : dict) -> float:
     total_bill = 0
     for key in order:
         item_price = MenuItem.objects.get(id=key)
-        item_pric = MenuItemSerializer(item_price, many=False).after_task(item_price)
-        price_per_item = item_pric * order[key]
+        item_price_after_task = MenuItemSerializer(item_price, many=False).after_task(item_price)
+        price_per_item = item_price_after_task * order[key]
         total_bill += price_per_item
 
     return total_bill
@@ -275,12 +275,16 @@ def reservation_table_api(request):
 
     items = {}
 
+    # TypeError: string indices must be integers, not 'str'
     for order in order_data["orders"]:
         item_id = order["item_id"]
-        items[item_id] = items.get(item_id, 0) + order["quantity"]
+        items[item_id] = items.get(item_id, 0) + order["quantity"] if order['quantity'] > 0 < 10 else ValueError('Invalid credentials')
 
 
     total_bill = get_total_bill(items)
+
+    if not total_bill:
+        return JsonResponse({"message":"somthing went wrong"}, status=400)
 
 
     reservation.menuItems = order_data
@@ -299,6 +303,7 @@ def reservation_table_api(request):
 
 
 @api_view(['GET','POST'])
+@permission_classes([IsStaff])
 def final_biiling(request):
 
     if request.method == "GET":
@@ -319,6 +324,5 @@ def final_biiling(request):
             billing.user.billing = True
             billing.save()
             billing.user.save()
-            print(billing.user)
 
         return JsonResponse({"message":"billing done"}, status=201)
