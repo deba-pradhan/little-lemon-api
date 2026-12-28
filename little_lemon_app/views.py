@@ -281,16 +281,15 @@ def final_biiling(request):
         return Response({"unbilled_tables":unbilled_tablesSerializer.data}, status=200)
 
     if request.method == "POST":
-        reserv_id = request.POST.get('reserv_table_id')
+        reserv_id = request.POST.get('reserv_id')
         total_bill = request.POST.get('total_bill')
         if int(reserv_id) > 0:
             billing = FinalBill()
             billing.user = ReservationTable.objects.get(id=reserv_id)
-            billing.total_bill =  float(total_bill)
+            billing.total_bill =  billing.user.total_bill
             billing.user.table_no.is_reserved = False
             billing.user.table_no.save()
             billing.user.billing = True
-            billing.user.total_bill = float(total_bill)
             billing.save()
             billing.user.save()
             print(billing.user)
