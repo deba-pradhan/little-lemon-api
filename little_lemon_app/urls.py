@@ -18,5 +18,5 @@ urlpatterns = [
     path('-/', views.reservation_table_api),
     path('reservation-api-post/', views.reservation_table_api),
     path('login/', views.login_api),
-    path('billing/', views.final_biiling),
+    path('admin/billing/', views.final_biiling),
 ]
