@@ -244,13 +244,17 @@ def manage_user(request):
     return Response({'message':'No data provided'})
 
 
-def get_total_bill(order : dict) -> float:
+def get_total_bill( order : dict) -> float:
     total_bill = 0
-    for key in order:
-        item_price = MenuItem.objects.get(id=key)
-        item_price_after_task = MenuItemSerializer(item_price, many=False).after_task(item_price)
-        price_per_item = item_price_after_task * order[key]
-        total_bill += price_per_item
+
+    try:
+        for key in order:
+            item_price = MenuItem.objects.get(id=key)
+            item_price_after_task = MenuItemSerializer(item_price, many=False).after_task(item_price)
+            price_per_item = item_price_after_task * order[key]
+            total_bill += price_per_item
+    except TypeError:
+        return JsonResponse({"error":"Invalid Credentials"}, status=400)
 
     return total_bill
 
@@ -271,20 +275,23 @@ def reservation_table_api(request):
         try:
             order_data = json.loads(order_data)
         except json.JSONDecodeError:
-            return JsonResponse({"message":"informate json"}, status=400)
+            return JsonResponse({"message":"unformat json"}, status=400)
 
     items = {}
 
     # TypeError: string indices must be integers, not 'str'
+    
     for order in order_data["orders"]:
         item_id = order["item_id"]
-        items[item_id] = items.get(item_id, 0) + order["quantity"] if order['quantity'] > 0 < 10 else ValueError('Invalid credentials')
+        if order['quantity'] < 0 or order['quantity'] > 10:
+            return JsonResponse({"error":"Data is modifyed"}, status=400)
+        items[item_id] = items.get(item_id, 0) + order["quantity"]
 
 
-    total_bill = get_total_bill(items)
+    total_bill = get_total_bill( items)
 
-    if not total_bill:
-        return JsonResponse({"message":"somthing went wrong"}, status=400)
+    if not total_bill or isinstance(total_bill, JsonResponse):
+        return JsonResponse({"message":"Data is modifyed"}, status=400)
 
 
     reservation.menuItems = order_data
