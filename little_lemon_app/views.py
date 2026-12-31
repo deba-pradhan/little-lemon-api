@@ -1,4 +1,6 @@
 from rest_framework.response import Response
+from django.db import transaction
+from django.db.models import Q
 from rest_framework.decorators import api_view, throttle_classes, renderer_classes
 from .serializers import MenuItemSerializer, CategorySerializer
 from rest_framework.renderers import JSONRenderer, BrowsableAPIRenderer, TemplateHTMLRenderer
@@ -27,8 +29,8 @@ from .serializers import ReservationSerializer
 
 @api_view(['POST'])
 def login_api(request):
-    username = request.POST.get('username')
-    password = request.POST.get('password')
+    username = request.data.get('username')
+    password = request.data.get('password')
 
     user = authenticate(username=username, password=password)
 
@@ -50,6 +52,8 @@ def catagoryView(request):
         categorySerializer = CategorySerializer(category, many=True)
         return Response(categorySerializer.data)
     if request.method == 'POST':
+        if not request.user.is_authenticated or not request.user.is_staff:
+            return Response({"detail":"Admin privileges required."}, status.HTTP_403_FORBIDDEN)
         postCatagorySerializer = CategorySerializer(data=request.data, many=True)
         postCatagorySerializer.is_valid(raise_exception=True)
         postCatagorySerializer.save()
@@ -140,6 +144,8 @@ def menuItemsViews(request):
         )
     
     if request.method == "POST":
+        if not request.user.is_authenticated or not request.user.is_staff:
+            return Response({"detail":"Admin privileges required."}, status.HTTP_403_FORBIDDEN)
         itemsSerializer = MenuItemSerializer(data=request.data, many=True)
         itemsSerializer.is_valid(raise_exception=True)
         itemsSerializer.save()
@@ -154,6 +160,8 @@ def singleMenuViews(request, id):
     item = get_object_or_404(MenuItem, pk=id)
     itemSerializer = MenuItemSerializer(item)
     if request.method == "DELETE":
+        if not request.user.is_authenticated or not request.user.is_staff:
+            return Response({"detail":"Admin privileges required."}, status.HTTP_403_FORBIDDEN)
         item.delete()
         return HttpResponse('Item deleted sussesfuly')
     return Response(itemSerializer.data)
@@ -253,7 +261,7 @@ def get_total_bill( order : dict) -> float:
             item_price_after_task = MenuItemSerializer(item_price, many=False).after_task(item_price)
             price_per_item = item_price_after_task * order[key]
             total_bill += price_per_item
-    except TypeError:
+    except (TypeError, MenuItem.DoesNotExist):
         return JsonResponse({"error":"Invalid Credentials"}, status=400)
 
     return total_bill
@@ -262,13 +270,15 @@ def get_total_bill( order : dict) -> float:
 
 @api_view(['POST'])
 @renderer_classes([JSONRenderer])
+@permission_classes([IsAuthenticated])
 def reservation_table_api(request):
-    reservation = ReservationTable()
-
-
-    order_data = request.POST.get('menuList')
-    username = request.POST.get('username')
-    table_no = request.POST.get('table-no')
+    order_data = request.data.get('menuList')
+    username = request.user.username
+    table_no = request.data.get('table-no')
+    if order_data is None:
+        order_data = request.data.get('menu')
+    if not table_no:
+        table_no = request.data.get('table_no')
 
     if isinstance(order_data, str):
 
@@ -277,13 +287,19 @@ def reservation_table_api(request):
         except json.JSONDecodeError:
             return JsonResponse({"message":"unformat json"}, status=400)
 
+    if not isinstance(order_data, dict) or not isinstance(order_data.get("orders"), list):
+        return JsonResponse({"message":"unformat json"}, status=400)
+
     items = {}
 
     # TypeError: string indices must be integers, not 'str'
     
     for order in order_data["orders"]:
+        if not isinstance(order, dict) or "item_id" not in order or "quantity" not in order:
+            return JsonResponse({"error":"Data is modifyed"}, status=400)
         item_id = order["item_id"]
-        if order['quantity'] < 0 or order['quantity'] > 10:
+        quantity = order["quantity"]
+        if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0 or quantity > 10:
             return JsonResponse({"error":"Data is modifyed"}, status=400)
         items[item_id] = items.get(item_id, 0) + order["quantity"]
 
@@ -294,17 +310,30 @@ def reservation_table_api(request):
         return JsonResponse({"message":"Data is modifyed"}, status=400)
 
 
-    reservation.menuItems = order_data
-    reservation.username = username
-    reservation.table_no = Table.objects.get(table_no=int(table_no))
-    if reservation.table_no.is_reserved:
-        return JsonResponse({"message":"Table is reserved"}, status=400)
-    reservation.total_bill = float(total_bill)
-    reservation.save()
+    try:
+        table_number = int(table_no)
+    except (TypeError, ValueError):
+        return JsonResponse({"message":"Invalid table"}, status=400)
 
-    reserve_table = Table.objects.get(table_no=table_no)
-    reserve_table.is_reserved = True
-    reserve_table.save()
+    with transaction.atomic():
+        try:
+            table = Table.objects.select_for_update().get(table_no=table_number)
+        except Table.DoesNotExist:
+            return JsonResponse({"message":"Table not found"}, status=404)
+        if table.is_reserved:
+            return JsonResponse({"message":"Table is reserved"}, status=400)
+
+        reservation = ReservationTable(
+            user=request.user,
+            username=username,
+            menuItems=order_data,
+            table_no=table,
+            total_bill=float(total_bill),
+        )
+        reservation.save()
+
+        table.is_reserved = True
+        table.save(update_fields=["is_reserved"])
 
     return JsonResponse({"message":"table booked"}, status= 201)
 
@@ -321,15 +350,28 @@ def final_biiling(request):
         return Response({"unbilled_tables":unbilled_tablesSerializer.data}, status=200)
 
     if request.method == "POST":
-        reserv_id = request.POST.get('reserv_id')
-        if int(reserv_id) > 0:
-            billing = FinalBill()
-            billing.user = ReservationTable.objects.get(id=reserv_id)
-            billing.total_bill =  billing.user.total_bill
-            billing.user.table_no.is_reserved = False
-            billing.user.table_no.save()
-            billing.user.billing = True
+        reserv_id = request.data.get('reserv_id')
+        try:
+            reserv_id = int(reserv_id)
+            if reserv_id <= 0:
+                raise ValueError
+        except (TypeError, ValueError):
+            return JsonResponse({"message":"Invalid reservation id"}, status=400)
+
+        with transaction.atomic():
+            try:
+                billing_user = ReservationTable.objects.select_for_update().select_related("table_no").get(id=reserv_id)
+            except ReservationTable.DoesNotExist:
+                return JsonResponse({"message":"Reservation not found"}, status=404)
+
+            if billing_user.billing:
+                return JsonResponse({"message":"Reservation already billed"}, status=409)
+
+            billing = FinalBill(user=billing_user, total_bill=billing_user.total_bill)
             billing.save()
-            billing.user.save()
+            billing_user.table_no.is_reserved = False
+            billing_user.table_no.save(update_fields=["is_reserved"])
+            billing_user.billing = True
+            billing_user.save(update_fields=["billing"])
 
         return JsonResponse({"message":"billing done"}, status=201)
