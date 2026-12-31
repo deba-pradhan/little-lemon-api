@@ -1,5 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.core.validators import MinValueValidator
 
 # Create your models here.
 
@@ -13,8 +14,8 @@ class Category(models.Model):
 class MenuItem(models.Model):
     title = models.CharField(max_length=255)
     category = models.ForeignKey(Category, on_delete=models.CASCADE, related_name="category", default=1)
-    price = models.DecimalField(max_digits=6, decimal_places=2)
-    inventory = models.IntegerField(null=True, blank=True)
+    price = models.DecimalField(max_digits=6, decimal_places=2, validators=[MinValueValidator(2)])
+    inventory = models.IntegerField(null=True, blank=True, validators=[MinValueValidator(0)])
     is_discount_session = models.BooleanField(default=False)
     discount = models.SmallIntegerField(null=True , blank=True)
 
@@ -31,7 +32,7 @@ class MenuItem(models.Model):
 
 
 class Table(models.Model):
-    table_no = models.SmallIntegerField()
+    table_no = models.SmallIntegerField(unique=True)
     is_reserved = models.BooleanField(default=False)
 
     def __str__(self):
@@ -57,6 +58,11 @@ class FinalBill(models.Model):
     user = models.ForeignKey(ReservationTable, on_delete=models.CASCADE, related_name="user_billing")
     total_bill = models.DecimalField(max_digits=6, decimal_places=2)
     bill_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user"], name="unique_final_bill_per_reservation")
+        ]
 
     def __str__(self):
         return f"{self.user.username} got bill of {self.total_bill}"
