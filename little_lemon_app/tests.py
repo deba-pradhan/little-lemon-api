@@ -174,6 +174,7 @@ class CatalogSecurityTests(APITestCase):
                 "stock": 7,
             }],
             format="json",
+            
         )
         self.assertEqual(create_response.status_code, status.HTTP_201_CREATED)
         created = MenuItem.objects.get(title="Staff item")
