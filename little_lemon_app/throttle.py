@@ -1,9 +1,9 @@
 from rest_framework.throttling import UserRateThrottle
 
 
-class TenMinutesThrottle(UserRateThrottle):
+class MenuItemThrottle(UserRateThrottle):
     scope = 'ten'
 
 
-class FiftyMinuteThrottle(UserRateThrottle):
+class OtherResouceThrottle(UserRateThrottle):
     scope = 'fifty'

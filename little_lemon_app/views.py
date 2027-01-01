@@ -12,11 +12,10 @@ from django.shortcuts import get_object_or_404
 from django.core.paginator import Paginator, EmptyPage
 from rest_framework.permissions import IsAuthenticated, IsAdminUser
 from rest_framework.decorators import permission_classes
-from rest_framework.throttling import AnonRateThrottle
 from .paginators import PaginatorPageLimt as Pagination
 from django.contrib.auth.models import Group, User
-from .throttle import TenMinutesThrottle , FiftyMinuteThrottle
-from django.db.models import Q, F
+from .throttle import MenuItemThrottle , OtherResouceThrottle
+from django.db.models import Q
 from .serializers import TableSerializer
 from .permission import IsStaff
 import json
@@ -46,6 +45,7 @@ def login_api(request):
 
 @api_view(['GET', 'POST'])
 @renderer_classes([BrowsableAPIRenderer, JSONRenderer])
+@permission_classes([IsAdminUser])
 def catagoryView(request):
     if request.method == 'GET':
         category = Category.objects.all()
@@ -64,6 +64,7 @@ def catagoryView(request):
 
 @api_view(['GET', 'POST', ])
 @renderer_classes([  JSONRenderer, TemplateHTMLRenderer])
+@throttle_classes([MenuItemThrottle])
 def menuItemsViews(request):
     
     if request.method == 'GET':
@@ -156,6 +157,8 @@ def menuItemsViews(request):
 
 @api_view(['GET', 'POST', 'DELETE'])
 @renderer_classes([JSONRenderer, BrowsableAPIRenderer])
+@permission_classes([IsAdminUser])
+@throttle_classes([OtherResouceThrottle])
 def singleMenuViews(request, id):
     item = get_object_or_404(MenuItem, pk=id)
     itemSerializer = MenuItemSerializer(item)
@@ -167,75 +170,9 @@ def singleMenuViews(request, id):
     return Response(itemSerializer.data)
 
 
-
-
-@api_view(['GET', 'POST'])
-@renderer_classes([BrowsableAPIRenderer, JSONRenderer])
-@permission_classes([IsAdminUser])
-@throttle_classes([FiftyMinuteThrottle])
-def hardcodedData(request):
-    data = {
-        "name":"deba",
-        "branch":"CE&IoT"
-    }
-
-    return Response(data)
-
-
-
-
-@api_view()
-@permission_classes([IsAuthenticated, IsAdminUser])
-def secreate(request):
-    return Response(
-        {
-            "name":"deba",
-            "age":18
-        }
-    )
-
-
-
-@api_view()
-@permission_classes([IsAuthenticated])
-def manager_only(request):
-    if request.user.groups.filter(name="Manager").exists():
-        return Response(
-            {
-                "message":"This only show to manager"
-            }
-        )
-    else:
-        return Response(
-            {"mesage":"You are not authorized"}, status.HTTP_403_FORBIDDEN
-        )
-
-
-
-@api_view()
-@throttle_classes([AnonRateThrottle])
-def anon_user(request):
-    return Response(
-        {
-            "message":"This is for anon client"
-        }
-    )
-
-
-@api_view()
-@throttle_classes([TenMinutesThrottle])
-@permission_classes([IsAuthenticated])
-def user_client(request):
-    return Response(
-        {
-            "message":"This is for Auth User client"
-        }
-    )
-
-
-
 @api_view(['POST'])
 @permission_classes([IsAdminUser])
+@throttle_classes([OtherResouceThrottle])
 def manage_user(request):
     username = request.data['username']
     managers = Group.objects.get(name='Manager')
@@ -271,6 +208,7 @@ def get_total_bill( order : dict) -> float:
 @api_view(['POST'])
 @renderer_classes([JSONRenderer])
 @permission_classes([IsAuthenticated])
+@throttle_classes([OtherResouceThrottle])
 def reservation_table_api(request):
     order_data = request.data.get('menuList')
     username = request.user.username
@@ -340,6 +278,7 @@ def reservation_table_api(request):
 
 @api_view(['GET','POST'])
 @permission_classes([IsStaff])
+@throttle_classes([OtherResouceThrottle])
 def final_biiling(request):
 
     if request.method == "GET":

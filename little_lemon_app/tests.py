@@ -121,7 +121,7 @@ class CatalogSecurityTests(APITestCase):
     def test_public_catalog_reads(self):
         self.assertEqual(
             self.client.get("/api/category/").status_code,
-            status.HTTP_200_OK,
+            status.HTTP_401_UNAUTHORIZED,
         )
         self.assertEqual(
             self.client.get("/api/menu-items/").status_code,
@@ -129,7 +129,7 @@ class CatalogSecurityTests(APITestCase):
         )
         self.assertEqual(
             self.client.get(f"/api/menu-items/{self.item.id}").status_code,
-            status.HTTP_200_OK,
+            status.HTTP_401_UNAUTHORIZED,
         )
 
     def test_anonymous_cannot_create_category_or_menu_items(self):
@@ -147,7 +147,7 @@ class CatalogSecurityTests(APITestCase):
             }],
             format="json",
         )
-        self.assertEqual(category_response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(category_response.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(menu_response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertFalse(Category.objects.filter(slug="injected").exists())
         self.assertFalse(MenuItem.objects.filter(title="Injected").exists())
